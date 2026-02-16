@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Chatbot Wesly</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .chat-container {
+            background: #ffffff;
+            width: 400px;
+            max-width: 95%;
+            height: 600px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 15px;
+            background: #4f46e5;
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .chat-body {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+        }
+
+        .message {
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+
+        .user {
+            text-align: right;
+            color: #1f2937;
+        }
+
+        .bot {
+            text-align: left;
+            color: #4f46e5;
+        }
+
+        .chat-footer {
+            padding: 10px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-footer input {
+            flex: 1;
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #d1d5db;
+        }
+
+        .chat-footer button {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .chat-footer button:hover {
+            background: #4338ca;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        🤖 Chatbot Wesly
+    </div>
+
+    <div class="chat-body">
+        {% if response %}
+            <div class="message bot">
+                <strong>Bot:</strong> {{ response }}
+            </div>
+        {% else %}
+            <div class="message bot">
+                <strong>Bot:</strong> Hola 👋, escribe tu mensaje para comenzar.
+            </div>
+        {% endif %}
+    </div>
+
+    <form method="POST" class="chat-footer" onsubmit="debugSend(event)">
+    {% csrf_token %}
+    <input
+        type="text"
+        name="message"
+        id="messageInput"
+        placeholder="Escribe tu mensaje..."
+        required
+    >
+    <button type="submit">Enviar</button>
+</form>
+
+</div>
+
+</body>
+<script>
+function debugSend(event) {
+    event.preventDefault(); // ⛔ evita que la página se recargue
+
+    const input = document.getElementById("messageInput");
+    const message = input.value;
+
+    console.log("🟢 MENSAJE ENVIADO:", message);
+
+    fetch("/ia/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({
+            message: message
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log("🤖 RESPUESTA DEL BOT:", data);
+
+        const chatBody = document.querySelector(".chat-body");
+
+        chatBody.innerHTML += `
+            <div class="message user"><strong>Tú:</strong> ${message}</div>
+            <div class="message bot"><strong>Bot:</strong> ${data.response}</div>
+        `;
+
+        input.value = "";
+        chatBody.scrollTop = chatBody.scrollHeight;
+    })
+    .catch(error => {
+        console.error("❌ ERROR:", error);
+    });
+}
+
+// Función para CSRF (Django)
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+        const cookies = document.cookie.split(";");
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(name + "=")) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+
+
+</html>
