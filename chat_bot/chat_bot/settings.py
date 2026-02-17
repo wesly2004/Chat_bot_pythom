@@ -1,5 +1,5 @@
 import os
-api_key = os.getenv("GROQ_API_KEY")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 
 from pathlib import Path

@@ -121,12 +121,10 @@
 </body>
 <script>
 function debugSend(event) {
-    event.preventDefault(); // ⛔ evita que la página se recargue
+    event.preventDefault();
 
     const input = document.getElementById("messageInput");
     const message = input.value;
-
-    console.log("🟢 MENSAJE ENVIADO:", message);
 
     fetch("/ia/", {
         method: "POST",
@@ -134,30 +132,28 @@ function debugSend(event) {
             "Content-Type": "application/json",
             "X-CSRFToken": getCookie("csrftoken")
         },
-        body: JSON.stringify({
-            message: message
-        })
+        body: JSON.stringify({ message })
     })
-    .then(response => response.json())
+    .then(res => res.json())
     .then(data => {
-        console.log("🤖 RESPUESTA DEL BOT:", data);
-
         const chatBody = document.querySelector(".chat-body");
 
         chatBody.innerHTML += `
             <div class="message user"><strong>Tú:</strong> ${message}</div>
-            <div class="message bot"><strong>Bot:</strong> ${data.response}</div>
+            <div class="message bot">
+                <strong>Bot:</strong> ${data.response || "⚠️ " + data.error}
+            </div>
         `;
 
         input.value = "";
         chatBody.scrollTop = chatBody.scrollHeight;
     })
-    .catch(error => {
-        console.error("❌ ERROR:", error);
+    .catch(err => {
+        console.error(err);
+        alert("Error de conexión con el servidor");
     });
 }
 
-// Función para CSRF (Django)
 function getCookie(name) {
     let cookieValue = null;
     if (document.cookie && document.cookie !== "") {
@@ -173,6 +169,7 @@ function getCookie(name) {
     return cookieValue;
 }
 </script>
+
 
 
 </html>

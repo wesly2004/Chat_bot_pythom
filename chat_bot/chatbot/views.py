@@ -1,51 +1,65 @@
 from django.shortcuts import render
 from django.http import JsonResponse
 import requests
-import os
+import json
+from django.views.decorators.csrf import csrf_exempt
+from django.conf import settings
 
 
 def chat(request):
     return render(request, "dj_chatbot.html")
 
 
+@csrf_exempt
 def ia(request):
     if request.method != "POST":
-        return JsonResponse({"error": "Solo POST permitido"}, status=405)
-
-    mensaje = request.POST.get("message")
-
-    if not mensaje:
-        return JsonResponse({"error": "Mensaje vacío"}, status=400)
-
-    api_key = os.getenv("GROQ_API_KEY")
-
-    if not api_key:
-        return JsonResponse({"error": "GROQ_API_KEY no está definida"}, status=500)
-
-    url = "https://api.groq.com/openai/v1/chat/completions"
-
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json"
-    }
-
-    data = {
-        "model": "llama3-8b-8192",
-        "messages": [
-            {"role": "user", "content": mensaje}
-        ]
-    }
+        return JsonResponse({"error": "Método no permitido"}, status=405)
 
     try:
-        response = requests.post(url, headers=headers, json=data)
-        response.raise_for_status()
+        data = json.loads(request.body)
+        user_message = data.get("message", "").strip()
 
-        respuesta_ia = response.json()["choices"][0]["message"]["content"]
+        if not user_message:
+            return JsonResponse({"response": "Mensaje vacío"}, status=400)
 
-        return JsonResponse({"response": respuesta_ia})
+        if not settings.GROQ_API_KEY:
+            return JsonResponse({"error": "GROQ_API_KEY no configurada"}, status=500)
 
-    except requests.exceptions.RequestException as e:
+        headers = {
+            "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+
+        payload = {
+            "model": "llama3-8b-8192",
+            "messages": [
+                {"role": "system", "content": "Eres un chatbot amigable"},
+                {"role": "user", "content": user_message}
+            ]
+        }
+
+        response = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=20
+        )
+
+        print("STATUS:", response.status_code)
+        print("RESPUESTA:", response.text)
+
+        if response.status_code != 200:
+            return JsonResponse(
+                {"error": "Error de Groq", "details": response.text},
+                status=500
+            )
+
+        result = response.json()
+        bot_response = result["choices"][0]["message"]["content"]
+
+        return JsonResponse({"response": bot_response})
+
+    except Exception as e:
+        print("ERROR PYTHON:", str(e))
         return JsonResponse({"error": str(e)}, status=500)
 
-
-    
